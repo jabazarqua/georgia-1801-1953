@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#7a222d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="საქართველო 1801–1953" />
+  <title>საქართველო იმპერიათა გზაჯვარედინზე (1801–1953)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&family=Noto+Sans+Georgian:wght@400;500;600;700&family=Noto+Serif+Georgian:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-paper="ivory" data-font="serif" data-size="md">
+  <div id="reading-progress-track" class="reading-progress-track" aria-hidden="true">
+    <div id="reading-progress-fill" class="reading-progress-fill"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-top">
+        <div class="brand-block">
+          <p class="eyebrow">NotebookLM ისტორიული კოლექცია • ვერიფიცირებული საკითხავი წიგნი</p>
+          <h1 id="app-title">საქართველო იმპერიათა გზაჯვარედინზე (1801–1953)</h1>
+          <p id="app-subtitle" class="subtitle"></p>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="btn-toggle-settings"
+            class="btn-tool"
+            aria-expanded="false"
+            aria-controls="reading-toolbar"
+            title="კითხვის პარამეტრები (შრიფტი და თემა)"
+          >
+            <span class="aa-glyph">Aa</span> კითხვის რეჟიმი
+          </button>
+          <button
+            type="button"
+            id="btn-install-app"
+            class="btn-install"
+            aria-haspopup="dialog"
+          >
+            📲 აპად დაყენება
+          </button>
+        </div>
+      </div>
+
+      <div class="header-nav-row">
+        <nav class="view-switcher" aria-label="ძირითადი ხედები">
+          <button type="button" class="view-tab is-active" data-view="reader" aria-pressed="true">
+            📖 საკითხავი წიგნი
+          </button>
+          <button type="button" class="view-tab" data-view="timeline" aria-pressed="false">
+            🌍 სინქრონული ქრონოლოგია
+          </button>
+          <button type="button" class="view-tab" data-view="atlas" aria-pressed="false">
+            🗺️ ატლასი და წყაროები
+          </button>
+        </nav>
+
+        <div class="overall-progress-pill" id="overall-progress-pill" title="წაკითხული თავები">
+          <span id="overall-progress-text">0 / 8 თავი წაკითხული</span>
+        </div>
+      </div>
+
+      <section id="reading-toolbar" class="reading-toolbar is-hidden" aria-label="კითხვის კომფორტის პარამეტრები">
+        <div class="toolbar-group">
+          <span class="toolbar-label">შრიფტის ზომა</span>
+          <div class="segmented" role="group" aria-label="შრიფტის ზომა">
+            <button type="button" class="seg-btn" data-size="sm">A-</button>
+            <button type="button" class="seg-btn is-active" data-size="md">A</button>
+            <button type="button" class="seg-btn" data-size="lg">A+</button>
+            <button type="button" class="seg-btn" data-size="xl">A++</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">ფურცლის ფონი</span>
+          <div class="segmented" role="group" aria-label="ფურცლის ფონი">
+            <button type="button" class="seg-btn is-active" data-paper="ivory">ქაღალდი</button>
+            <button type="button" class="seg-btn" data-paper="sepia">სეპია</button>
+            <button type="button" class="seg-btn" data-paper="night">ღამე</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <span class="toolbar-label">შრიფტი</span>
+          <div class="segmented" role="group" aria-label="შრიფტის სტილი">
+            <button type="button" class="seg-btn is-active" data-font="serif">წიგნის (Serif)</button>
+            <button type="button" class="seg-btn" data-font="sans">ეკრანის (Sans)</button>
+          </div>
+        </div>
+      </section>
+
+      <details class="overview-drawer">
+        <summary>
+          <span>შესავალი, მეთოდოლოგია და წყაროების პრინციპი</span>
+          <span class="summary-hint">გახსნა / დახურვა</span>
+        </summary>
+        <div class="overview-body">
+          <p id="app-overview"></p>
+          <div id="overview-sources-chips" class="sources-chips"></div>
+        </div>
+      </details>
+    </header>
+
+    <div id="resume-banner" class="resume-banner is-hidden" role="status">
+      <div class="resume-text">
+        <span class="resume-eyebrow">შენახული სანიშნი</span>
+        <strong id="resume-label"></strong>
+      </div>
+      <div class="resume-actions">
+        <button type="button" id="btn-resume-go" class="btn-resume-go">გააგრძელე კითხვა</button>
+        <button type="button" id="btn-resume-dismiss" class="btn-resume-dismiss" aria-label="დამალვა">✕</button>
+      </div>
+    </div>
+
+    <!-- Mobile Sticky Reader Bar -->
+    <div id="mobile-reader-bar" class="mobile-reader-bar">
+      <button type="button" id="btn-mobile-toc" class="mobile-toc-btn">
+        ☰ სარჩევი (<span id="mobile-chapter-num">I / VIII</span>)
+      </button>
+      <div class="mobile-bar-right">
+        <button type="button" id="btn-mobile-prev" class="mobile-step-btn" aria-label="წინა თავი">←</button>
+        <button type="button" id="btn-mobile-next" class="mobile-step-btn" aria-label="შემდეგი თავი">→</button>
+        <button type="button" id="btn-mobile-aa" class="mobile-aa-btn" aria-label="შრიფტი და ფონი">Aa</button>
+      </div>
+    </div>
+
+    <!-- READER VIEW -->
+    <main id="reader-view" class="reader-layout">
+      <aside id="toc-sidebar" class="toc-sidebar" aria-label="თავების სარჩევი">
+        <div class="toc-head">
+          <span class="toc-title">სარჩევი (1783–1953)</span>
+          <button type="button" id="btn-close-toc" class="btn-close-toc" aria-label="დახურვა">✕</button>
+        </div>
+        <nav id="toc-list" class="toc-list"></nav>
+      </aside>
+
+      <div id="toc-backdrop" class="toc-backdrop is-hidden" aria-hidden="true"></div>
+
+      <article id="chapter-reader" class="chapter-reader" aria-live="polite"></article>
+    </main>
+
+    <!-- PARALLEL 3-RING TIMELINE VIEW -->
+    <main id="timeline-view" class="timeline-layout is-hidden">
+      <section class="panel-card timeline-controls-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">სამრკალიანი სინქრონული ქრონოლოგია (1783–1953)</h2>
+            <p class="panel-subtitle">საქართველოს, უახლოესი სამეზობლოსა და მსოფლიოს პარალელური მოვლენები — დააკლიკეთ ნებისმიერ ბარათს შესაბამის თავზე გადასასვლელად</p>
+          </div>
+          <div class="ring-filters" id="timeline-ring-filters" role="group" aria-label="რკალის ფილტრი">
+            <button type="button" class="filter-chip is-active" data-ring="all">ყველა რკალი</button>
+            <button type="button" class="filter-chip" data-ring="georgia">🇬🇪 საქართველო</button>
+            <button type="button" class="filter-chip" data-ring="neighborhood">🧭 სამეზობლო</button>
+            <button type="button" class="filter-chip" data-ring="world">🌐 მსოფლიო</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="timeline-epochs-container" class="timeline-epochs-container"></div>
+    </main>
+
+    <!-- ATLAS & SOURCE EXPLORER VIEW -->
+    <main id="atlas-view" class="atlas-layout is-hidden">
+      <section class="panel-card map-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">გეოპოლიტიკური ატლასი (1783–1953)</h2>
+            <p class="panel-subtitle">ეპოქალური კერები, საზავო კონგრესები და ფრონტის ხაზები საქართველოსა და სამეზობლოში</p>
+          </div>
+          <div class="atlas-epoch-select-wrap">
+            <label for="atlas-epoch-filter" class="sr-only">ეპოქის ფილტრი</label>
+            <select id="atlas-epoch-filter" class="atlas-select"></select>
+          </div>
+        </div>
+
+        <div class="map-legend">
+          <span class="legend-item"><span class="dot dot-georgia"></span> საქართველო</span>
+          <span class="legend-item"><span class="dot dot-treaty"></span> ზავი / ხელშეკრულება</span>
+          <span class="legend-item"><span class="dot dot-war"></span> ფრონტი / აჯანყება</span>
+          <span class="legend-item"><span class="dot dot-empire"></span> იმპერიული კერა</span>
+        </div>
+
+        <div id="atlas-map" class="atlas-map" role="region" aria-label="საქართველოს ისტორიის ინტერაქტიული ატლასი"></div>
+      </section>
+
+      <section class="panel-card search-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">ძიება ტექსტსა და ორიგინალ წყაროებში</h2>
+            <p class="panel-subtitle">მოძებნეთ ქართულ თხრობაში ან ინგლისურ/ქართულ ვერიფიცირებულ ციტატებში (მაგ.: <code>გურია</code>, <code>ტრაქტატი</code>, <code>ბერია</code>, <code>Menshevik</code>, <code>Sarıkamış</code>)</p>
+          </div>
+        </div>
+
+        <div class="search-bar-row">
+          <input
+            type="search"
+            id="search-input"
+            class="search-input"
+            placeholder="ჩაწერეთ საძიებო სიტყვა ან ფრაზა..."
+            autocomplete="off"
+          />
+          <button type="button" id="btn-clear-search" class="btn-clear-search is-hidden">გასუფთავება</button>
+        </div>
+        <div id="search-results" class="search-results"></div>
+      </section>
+
+      <section class="panel-card sources-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">NotebookLM-ის ავტორიზებული წყაროთა კატალოგი</h2>
+            <p class="panel-subtitle">ყოველი წყაროს იდენტიფიკატორი, ორიგინალი ენა და წიგნში ჩართული ვერიფიცირებული ციტატების რაოდენობა</p>
+          </div>
+        </div>
+        <div id="sources-ledger" class="sources-ledger"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        მხოლოდ NotebookLM-ის ავტორიზებული ისტორიული კოლექციიდან („History“ და „საქართველოს ისტორია“).
+        ქართული და ინგლისური ციტატები შენარჩუნებულია ორიგინალის ენაზე და გადამოწმებულია <code>source_verify_quote</code> ინსტრუმენტით.
+      </p>
+    </footer>
+  </div>
+
+  <!-- PWA INSTALL MODAL -->
+  <div
+    id="install-modal"
+    class="modal-backdrop is-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="install-modal-title"
+  >
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">ოფლაინ საკითხავი აპლიკაცია (PWA)</p>
+          <h2 id="install-modal-title">დააყენეთ ტელეფონის მთავარ ეკრანზე</h2>
+        </div>
+        <button type="button" id="btn-close-install-modal" class="btn-modal-close" aria-label="დახურვა">✕</button>
+      </div>
+
+      <p class="modal-intro">
+        საიტი ინახავს რვავე თავსა და წყაროს ოფლაინ-ქეშში, რათა ინტერნეტის გარეშეც კომფორტულად იკითხოთ:
+      </p>
+
+      <div class="install-steps-grid">
+        <div class="install-platform-card">
+          <h3>iPhone / iPad (Safari)</h3>
+          <ol class="install-steps-list">
+            <li>დააჭირეთ ბრაუზერის ზოლში გაზიარების ღილაკს (<strong>Share ⬆️</strong>).</li>
+            <li>ჩამოსქროლეთ მენიუ და აირჩიეთ <strong>„Add to Home Screen“</strong>.</li>
+            <li>დააჭირეთ <strong>„Add“</strong> — საკითხავი წიგნი გაიხსნება სრულ ეკრანზე.</li>
+          </ol>
+        </div>
+
+        <div class="install-platform-card">
+          <h3>Android (Chrome)</h3>
+          <ol class="install-steps-list">
+            <li>დააჭირეთ ზედა მარჯვენა მენიუს (<strong>⋮</strong>).</li>
+            <li>აირჩიეთ <strong>„Install app“</strong> ან <strong>„Add to Home screen“</strong>.</li>
+            <li>დაადასტურეთ <strong>„Install“</strong> — აპი დაემატება მთავარ ეკრანზე.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

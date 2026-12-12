@@ -16,11 +16,21 @@
     world: { label: "🌐 მსოფლიო კონტექსტი", cls: "ring-world" }
   };
 
+  const FIGURE_CAT_META = {
+    georgia: { label: "🇬🇪 საქართველო", cls: "cat-georgia" },
+    neighborhood: { label: "🧭 სამეზობლო", cls: "cat-neighborhood" },
+    world: { label: "🌐 მსოფლიო", cls: "cat-world" }
+  };
+
   const state = {
     data: null,
+    chaptersById: new Map(),
+    figuresById: new Map(),
     view: "reader",
     activeChapterId: "ch_1",
     timelineRing: "all",
+    figuresCategory: "all",
+    figuresQuery: "",
     atlasChapterFilter: "all",
     searchQuery: "",
     prefs: {
@@ -35,7 +45,8 @@
     },
     inlineMap: null,
     atlasMap: null,
-    atlasLayer: null
+    atlasLayer: null,
+    lastFocusedEl: null
   };
 
   function loadStorage() {
@@ -69,7 +80,7 @@
   }
 
   function escapeHtml(str) {
-    return String(str)
+    return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -79,13 +90,14 @@
 
   function countChapterWords(ch) {
     let total = 0;
-    ch.sections.forEach((s) => {
-      s.paragraphs.forEach((p) => {
-        total += p.trim().split(/\s+/).length;
+    (ch.sections || []).forEach((s) => {
+      (s.paragraphs || []).forEach((p) => {
+        const trimmed = p.trim();
+        if (trimmed) total += trimmed.split(/\s+/).length;
       });
     });
-    total += (ch.thesis || "").trim().split(/\s+/).length;
-    total += (ch.historiography_box?.synthesis_ka || "").trim().split(/\s+/).length;
+    const synth = (ch.epoch_note?.synthesis_ka || "").trim();
+    if (synth) total += synth.split(/\s+/).length;
     return total;
   }
 
@@ -117,23 +129,30 @@
   }
 
   function renderHeaderMeta() {
-    const meta = state.data.meta;
-    document.getElementById("app-title").textContent = meta.title;
-    document.getElementById("app-subtitle").textContent = meta.subtitle;
-    document.getElementById("app-overview").textContent = meta.overview;
+    const meta = state.data.meta || {};
+    document.getElementById("app-title").textContent = meta.title || "";
+    document.getElementById("app-subtitle").textContent = meta.subtitle || "";
+    document.getElementById("app-overview").textContent = meta.overview || "";
 
-    const chips = document.getElementById("overview-sources-chips");
-    chips.innerHTML = meta.sources_catalog
-      .map(
-        (s) =>
-          `<span class="source-chip">${escapeHtml(s.title)} (${s.language === "ka" ? "ქარ" : "ENG"})</span>`
-      )
-      .join("");
+    const listEl = document.getElementById("general-sources-list");
+    if (listEl) {
+      listEl.innerHTML = (meta.general_sources || [])
+        .map(
+          (s) => `
+          <li>
+            <span class="general-source-title">${escapeHtml(s.title)}</span>
+            ${s.scope ? `<span class="general-source-scope">${escapeHtml(s.scope)}</span>` : ""}
+          </li>
+        `
+        )
+        .join("");
+    }
   }
 
   function renderTOC() {
     const list = document.getElementById("toc-list");
     const chapters = state.data.chapters;
+    const lastRoman = chapters[chapters.length - 1]?.number || String(chapters.length);
 
     list.innerHTML = chapters
       .map((ch) => {
@@ -152,7 +171,7 @@
                   return `<button type="button" class="toc-sublink" data-jump="${escapeHtml(s.id)}">${label}</button>`;
                 })
                 .join("")}
-              <button type="button" class="toc-sublink" data-jump="sec-quotes">ციტატები</button>
+              <button type="button" class="toc-sublink" data-jump="sec-figures">პიროვნებები</button>
               <button type="button" class="toc-sublink" data-jump="sec-map">რუკა</button>
             </div>`
           : "";
@@ -174,7 +193,7 @@
 
     const activeIdx = chapters.findIndex((c) => c.id === state.activeChapterId);
     const activeCh = chapters[activeIdx] || chapters[0];
-    document.getElementById("mobile-chapter-num").textContent = `${activeCh.number} / VIII`;
+    document.getElementById("mobile-chapter-num").textContent = `${activeCh.number} / ${lastRoman}`;
     document.getElementById("btn-mobile-prev").disabled = activeIdx <= 0;
     document.getElementById("btn-mobile-next").disabled = activeIdx >= chapters.length - 1;
   }
@@ -230,7 +249,7 @@
     addBasemapLayers(map);
 
     const bounds = [];
-    ch.map_nodes.forEach((n) => {
+    (ch.map_nodes || []).forEach((n) => {
       const color = CATEGORY_COLORS[n.category] || CATEGORY_COLORS.georgia;
       const marker = L.circleMarker([n.lat, n.lng], {
         radius: 8,
@@ -253,6 +272,88 @@
     setTimeout(() => map.invalidateSize(), 120);
   }
 
+  function buildFigureCardHtml(f, includeTagline = false) {
+    const catMeta = FIGURE_CAT_META[f.category] || FIGURE_CAT_META.georgia;
+    return `
+      <button type="button" class="figure-card is-clickable" data-figure-id="${escapeHtml(f.id)}">
+        <div class="figure-meta-row">
+          <span class="figure-cat-pill ${catMeta.cls}">${catMeta.label}</span>
+          <span class="figure-years">${escapeHtml(f.years)}</span>
+        </div>
+        <div class="figure-name">${escapeHtml(f.name)}</div>
+        <p class="figure-role">${escapeHtml(f.short_role)}</p>
+        ${includeTagline && f.tagline ? `<p class="figure-tagline-preview">${escapeHtml(f.tagline)}</p>` : ""}
+        <span class="figure-open-cue">ვრცელი ბიოგრაფია →</span>
+      </button>
+    `;
+  }
+
+  function openFigureModal(figId) {
+    const fig = state.figuresById.get(figId);
+    if (!fig) return;
+
+    const modal = document.getElementById("figure-modal");
+    if (!modal) return;
+
+    state.lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const catMeta = FIGURE_CAT_META[fig.category] || FIGURE_CAT_META.georgia;
+    const catEl = document.getElementById("figure-modal-cat");
+    catEl.className = `figure-cat-pill ${catMeta.cls}`;
+    catEl.textContent = catMeta.label;
+
+    document.getElementById("figure-modal-years").textContent = fig.years || "";
+    document.getElementById("figure-modal-name").textContent = fig.name || "";
+    document.getElementById("figure-modal-role").textContent = fig.short_role || "";
+    document.getElementById("figure-modal-tagline").textContent = fig.tagline || "";
+
+    document.getElementById("figure-modal-bio").innerHTML = (fig.bio_paragraphs || [])
+      .map((p) => `<p>${escapeHtml(p)}</p>`)
+      .join("");
+
+    document.getElementById("figure-modal-milestones").innerHTML = (fig.key_milestones || [])
+      .map(
+        (m) => `
+        <li>
+          <span class="milestone-year">${escapeHtml(m.year)}</span>
+          <span class="milestone-text">${escapeHtml(m.text)}</span>
+        </li>
+      `
+      )
+      .join("");
+
+    document.getElementById("figure-modal-chapters").innerHTML = (fig.chapters || [])
+      .map((chId) => {
+        const ch = state.chaptersById.get(chId);
+        if (!ch) return "";
+        return `
+          <button type="button" class="figure-ch-pill" data-modal-ch="${escapeHtml(ch.id)}">
+            თავი ${escapeHtml(ch.number)} (${escapeHtml(ch.period)}) — ${escapeHtml(ch.title)}
+          </button>
+        `;
+      })
+      .join("");
+
+    modal.classList.remove("is-hidden");
+    document.body.classList.add("modal-open");
+    const bodyEl = document.getElementById("figure-modal-body");
+    if (bodyEl) bodyEl.scrollTop = 0;
+
+    const closeBtn = document.getElementById("btn-close-figure-modal");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeFigureModal() {
+    const modal = document.getElementById("figure-modal");
+    if (!modal || modal.classList.contains("is-hidden")) return;
+    modal.classList.add("is-hidden");
+    document.body.classList.remove("modal-open");
+    if (state.lastFocusedEl && state.lastFocusedEl.isConnected) {
+      state.lastFocusedEl.focus();
+    }
+    state.lastFocusedEl = null;
+  }
+
   function renderActiveChapter(scrollToTop = true, anchorId = null) {
     destroyInlineMap();
     const chapters = state.data.chapters;
@@ -260,6 +361,7 @@
     const ch = chapters[idx >= 0 ? idx : 0];
     state.activeChapterId = ch.id;
 
+    const lastRoman = chapters[chapters.length - 1]?.number || String(chapters.length);
     const words = countChapterWords(ch);
     const minutes = Math.max(4, Math.round(words / 160));
     const isRead = state.progress.readChapters.includes(ch.id);
@@ -282,46 +384,18 @@
       })
       .join("");
 
-    const quotesHtml = ch.verified_quotes
-      .map((q) => {
-        const isKa = q.language === "ka";
-        return `
-          <article class="quote-card" data-lang="${escapeHtml(q.language)}">
-            <div class="quote-badges">
-              <span class="lang-pill ${isKa ? "lang-ka" : "lang-en"}">
-                ${isKa ? "ქართული წყარო — ორიგინალი" : "English Source — Original Text"}
-              </span>
-              <span class="verify-pill">✓ ${escapeHtml(q.verification)}</span>
-            </div>
-            <blockquote class="quote-blockquote" lang="${escapeHtml(q.language)}">
-              „${escapeHtml(q.quote)}“
-            </blockquote>
-            <div class="quote-source">${escapeHtml(q.source_title)}</div>
-            <p class="quote-context">${escapeHtml(q.context_ka)}</p>
-          </article>
-        `;
-      })
-      .join("");
+    const chFigures = (ch.figure_ids || [])
+      .map((fid) => state.figuresById.get(fid))
+      .filter(Boolean);
+    const figuresHtml = chFigures.map((f) => buildFigureCardHtml(f, false)).join("");
 
-    const figuresHtml = ch.key_figures
-      .map(
-        (f) => `
-        <div class="figure-card">
-          <div class="figure-head">
-            <span class="figure-name">${escapeHtml(f.name)}</span>
-            <span class="figure-years">${escapeHtml(f.years)}</span>
-          </div>
-          <p class="figure-role">${escapeHtml(f.role_ka)}</p>
-        </div>
-      `
-      )
-      .join("");
+    const epochNote = ch.epoch_note || {};
 
     const container = document.getElementById("chapter-reader");
     container.innerHTML = `
       <div class="chapter-inner">
         <div class="chapter-meta-top">
-          <span class="chapter-num-badge">თავი ${escapeHtml(ch.number)} / VIII</span>
+          <span class="chapter-num-badge">თავი ${escapeHtml(ch.number)} / ${escapeHtml(lastRoman)}</span>
           <span class="chapter-period-badge">${escapeHtml(ch.period)}</span>
           <span class="chapter-readtime">~${words} სიტყვა • ~${minutes} წთ საკითხავი</span>
         </div>
@@ -347,36 +421,28 @@
         <div class="chapter-jump-pills">
           ${ch.sections
             .map((s) => {
-              const r = RING_META[s.ring];
+              const r = RING_META[s.ring] || RING_META.georgia;
               return `<button type="button" class="jump-pill" data-jump="${escapeHtml(s.id)}">${r.label}</button>`;
             })
             .join("")}
-          <button type="button" class="jump-pill" data-jump="sec-quotes">📜 ორიგინალი ციტატები (${ch.verified_quotes.length})</button>
+          <button type="button" class="jump-pill" data-jump="sec-figures">👤 საკვანძო ფიგურები (${chFigures.length})</button>
           <button type="button" class="jump-pill" data-jump="sec-map">🗺️ ეპოქის რუკა (${ch.map_nodes.length})</button>
         </div>
 
         ${sectionsHtml}
 
-        <section id="sec-quotes" class="quotes-section">
-          <h3 class="subsection-title">პირველწყაროებისა და ისტორიოგრაფიის ხმები</h3>
-          <p class="subsection-lead">
-            რეთრივალის სიზუსტის დასაცავად ქართული წყაროების ამონარიდები მოცემულია ქართულად, ხოლო ინგლისური მონოგრაფიების — ორიგინალ ინგლისურ ენაზე.
-          </p>
-          <div class="quotes-stack">${quotesHtml}</div>
-        </section>
+        ${
+          epochNote.question_ka && epochNote.synthesis_ka
+            ? `<section class="historiography-card">
+                <p class="historiography-question">${escapeHtml(epochNote.question_ka)}</p>
+                <p class="historiography-body">${escapeHtml(epochNote.synthesis_ka)}</p>
+              </section>`
+            : ""
+        }
 
-        <section class="historiography-card">
-          <p class="historiography-question">${escapeHtml(ch.historiography_box.question_ka)}</p>
-          <p class="historiography-body">${escapeHtml(ch.historiography_box.synthesis_ka)}</p>
-          <div class="sources-chips">
-            ${ch.historiography_box.sources_cited
-              .map((sc) => `<span class="source-chip">${escapeHtml(sc)}</span>`)
-              .join("")}
-          </div>
-        </section>
-
-        <section>
-          <h3 class="subsection-title">ეპოქის საკვანძო ფიგურები</h3>
+        <section id="sec-figures" class="figures-section">
+          <h3 class="subsection-title">ეპოქის საკვანძო ფიგურები (${chFigures.length})</h3>
+          <p class="subsection-lead">დააკლიკეთ ნებისმიერ პიროვნებას ვრცელი ბიოგრაფიის გასახსნელად.</p>
           <div class="figures-grid">${figuresHtml}</div>
         </section>
 
@@ -456,6 +522,10 @@
 
     container.querySelectorAll("[data-jump]").forEach((btn) => {
       btn.addEventListener("click", () => jumpToElement(btn.dataset.jump));
+    });
+
+    container.querySelectorAll("[data-figure-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openFigureModal(btn.dataset.figureId));
     });
 
     if (anchorId) {
@@ -543,9 +613,56 @@
     container.querySelectorAll("[data-open-ch]").forEach((el) => {
       el.addEventListener("click", () => {
         state.activeChapterId = el.dataset.openCh;
+        state.progress.lastChapterId = el.dataset.openCh;
+        state.progress.lastScrollY = 0;
+        saveStorage();
         switchView("reader");
         renderActiveChapter(true);
       });
+    });
+  }
+
+  function renderFiguresDirectory() {
+    const grid = document.getElementById("figures-grid");
+    const countEl = document.getElementById("figures-count");
+    const clearBtn = document.getElementById("btn-clear-figures-search");
+    if (!grid) return;
+
+    const q = state.figuresQuery.trim();
+    const ql = q.toLowerCase();
+    if (clearBtn) clearBtn.classList.toggle("is-hidden", !q);
+
+    const allFigures = state.data.figures || [];
+    const filtered = allFigures.filter((f) => {
+      if (state.figuresCategory !== "all" && f.category !== state.figuresCategory) {
+        return false;
+      }
+      if (!ql) return true;
+      const hay = [
+        f.name,
+        f.years,
+        f.short_role,
+        f.tagline,
+        ...(f.bio_paragraphs || []),
+        ...(f.key_milestones || []).map((m) => `${m.year} ${m.text}`)
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(ql);
+    });
+
+    if (countEl) {
+      countEl.textContent = `ნაჩვენებია ${filtered.length} პიროვნება (სულ ${allFigures.length})`;
+    }
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<div class="panel-card" style="grid-column: 1 / -1;"><p class="te-detail">ამ ფილტრით პიროვნება არ მოიძებნა.</p></div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered.map((f) => buildFigureCardHtml(f, true)).join("");
+    grid.querySelectorAll("[data-figure-id]").forEach((btn) => {
+      btn.addEventListener("click", () => openFigureModal(btn.dataset.figureId));
     });
   }
 
@@ -598,15 +715,21 @@
 
   window.__openChapterFromMap = function (chId) {
     state.activeChapterId = chId;
+    state.progress.lastChapterId = chId;
+    state.progress.lastScrollY = 0;
+    saveStorage();
     switchView("reader");
     renderActiveChapter(true);
   };
 
   function populateAtlasFilter() {
     const sel = document.getElementById("atlas-epoch-filter");
+    const chapters = state.data.chapters;
+    const firstRoman = chapters[0]?.number || "I";
+    const lastRoman = chapters[chapters.length - 1]?.number || String(chapters.length);
     sel.innerHTML =
-      `<option value="all">ყველა ეპოქა (I–VIII, 1783–1953)</option>` +
-      state.data.chapters
+      `<option value="all">ყველა ეპოქა (${escapeHtml(firstRoman)}–${escapeHtml(lastRoman)}, 1783–1953)</option>` +
+      chapters
         .map(
           (ch) =>
             `<option value="${escapeHtml(ch.id)}">თავი ${escapeHtml(ch.number)} (${escapeHtml(ch.period)}): ${escapeHtml(ch.title)}</option>`
@@ -617,7 +740,7 @@
 
   function highlightSnippet(text, query) {
     const idx = text.toLowerCase().indexOf(query.toLowerCase());
-    if (idx === -1) return escapeHtml(text.slice(0, 220)) + "...";
+    if (idx === -1) return escapeHtml(text.slice(0, 220)) + (text.length > 220 ? "..." : "");
     const start = Math.max(0, idx - 70);
     const end = Math.min(text.length, idx + query.length + 130);
     const prefix = start > 0 ? "..." : "";
@@ -635,18 +758,46 @@
     clearBtn.classList.toggle("is-hidden", !q);
 
     if (q.length < 2) {
-      out.innerHTML = `<p class="te-detail">სრული ტექსტური ძიებისთვის ჩაწერეთ მინიმუმ 2 სიმბოლო (იძებნება როგორც ქართულ თავებში, ისე ქართულ და ინგლისურ ვერიფიცირებულ ციტატებში).</p>`;
+      out.innerHTML = `<p class="te-detail">სრული ტექსტური ძიებისთვის ჩაწერეთ მინიმუმ 2 სიმბოლო (იძებნება თორმეტივე თავში, ქრონოლოგიაში და სამოცდაათ ბიოგრაფიაში).</p>`;
       return;
     }
 
     const ql = q.toLowerCase();
     const hits = [];
 
+    (state.data.figures || []).forEach((f) => {
+      const textFields = [f.name, f.short_role, f.tagline, ...(f.bio_paragraphs || [])];
+      const matchedField = textFields.find((t) => (t || "").toLowerCase().includes(ql));
+      if (matchedField) {
+        hits.push({
+          type: "figure",
+          figId: f.id,
+          meta: `👤 პიროვნება • ${f.name} (${f.years})`,
+          html: highlightSnippet(
+            matchedField === f.name ? `${f.short_role} — ${f.tagline}` : matchedField,
+            q
+          )
+        });
+      }
+    });
+
     state.data.chapters.forEach((ch) => {
+      if (ch.title.toLowerCase().includes(ql) || ch.thesis.toLowerCase().includes(ql)) {
+        const txt = ch.title.toLowerCase().includes(ql) ? ch.title : ch.thesis;
+        hits.push({
+          type: "chapter",
+          chId: ch.id,
+          anchor: "sec-top",
+          meta: `თავი ${ch.number} (${ch.period}) • თეზისი`,
+          html: highlightSnippet(txt, q)
+        });
+      }
+
       ch.sections.forEach((sec) => {
         sec.paragraphs.forEach((p) => {
           if (p.toLowerCase().includes(ql)) {
             hits.push({
+              type: "chapter",
               chId: ch.id,
               anchor: sec.id,
               meta: `თავი ${ch.number} (${ch.period}) • ${sec.ring_label}`,
@@ -656,21 +807,16 @@
         });
       });
 
-      ch.verified_quotes.forEach((vq) => {
-        if (
-          vq.quote.toLowerCase().includes(ql) ||
-          vq.context_ka.toLowerCase().includes(ql) ||
-          vq.source_title.toLowerCase().includes(ql)
-        ) {
-          const textToShow = vq.quote.toLowerCase().includes(ql) ? vq.quote : vq.context_ka;
-          hits.push({
-            chId: ch.id,
-            anchor: "sec-quotes",
-            meta: `თავი ${ch.number} • ვერიფიცირებული ციტატა (${vq.language.toUpperCase()}) — ${vq.source_title}`,
-            html: highlightSnippet(textToShow, q)
-          });
-        }
-      });
+      const synth = ch.epoch_note?.synthesis_ka || "";
+      if (synth.toLowerCase().includes(ql)) {
+        hits.push({
+          type: "chapter",
+          chId: ch.id,
+          anchor: "sec-figures",
+          meta: `თავი ${ch.number} (${ch.period}) • ეპოქის შეჯამება`,
+          html: highlightSnippet(synth, q)
+        });
+      }
     });
 
     if (hits.length === 0) {
@@ -679,11 +825,18 @@
     }
 
     out.innerHTML =
-      `<p class="te-detail">ნაპოვნია ${hits.length} დამთხვევა (ნაჩვენებია პირველი ${Math.min(30, hits.length)}):</p>` +
+      `<p class="te-detail">ნაპოვნია ${hits.length} დამთხვევა (ნაჩვენებია პირველი ${Math.min(35, hits.length)}):</p>` +
       hits
-        .slice(0, 30)
-        .map(
-          (h) => `
+        .slice(0, 35)
+        .map((h) =>
+          h.type === "figure"
+            ? `
+          <div class="search-hit" data-hit-figure="${escapeHtml(h.figId)}">
+            <div class="search-hit-meta">${escapeHtml(h.meta)}</div>
+            <p class="search-hit-snippet">${h.html}</p>
+          </div>
+        `
+            : `
           <div class="search-hit" data-hit-ch="${escapeHtml(h.chId)}" data-hit-anchor="${escapeHtml(h.anchor)}">
             <div class="search-hit-meta">${escapeHtml(h.meta)}</div>
             <p class="search-hit-snippet">${h.html}</p>
@@ -694,41 +847,19 @@
 
     out.querySelectorAll(".search-hit").forEach((el) => {
       el.addEventListener("click", () => {
+        if (el.dataset.hitFigure) {
+          openFigureModal(el.dataset.hitFigure);
+          return;
+        }
         state.activeChapterId = el.dataset.hitCh;
+        state.progress.lastChapterId = el.dataset.hitCh;
+        state.progress.lastScrollY = 0;
+        saveStorage();
         switchView("reader");
-        renderActiveChapter(false, el.dataset.hitAnchor);
+        const anchor = el.dataset.hitAnchor;
+        renderActiveChapter(anchor === "sec-top", anchor === "sec-top" ? null : anchor);
       });
     });
-  }
-
-  function renderSourcesLedger() {
-    const counts = {};
-    state.data.chapters.forEach((ch) => {
-      ch.verified_quotes.forEach((q) => {
-        counts[q.source_id] = (counts[q.source_id] || 0) + 1;
-      });
-    });
-
-    const el = document.getElementById("sources-ledger");
-    el.innerHTML = state.data.meta.sources_catalog
-      .map((s) => {
-        const qCount = counts[s.source_id] || 0;
-        const langBadge =
-          s.language === "ka"
-            ? '<span class="lang-pill lang-ka">ქართული</span>'
-            : '<span class="lang-pill lang-en">English</span>';
-        return `
-          <article class="source-ledger-card">
-            <div class="source-ledger-top">
-              ${langBadge}
-              <span class="verify-pill">${qCount} ვერიფ. ციტატა</span>
-            </div>
-            <h3 class="source-ledger-title">${escapeHtml(s.title)}</h3>
-            <p class="source-ledger-note">${escapeHtml(s.role_note_ka)}</p>
-          </article>
-        `;
-      })
-      .join("");
   }
 
   function switchView(nextView) {
@@ -742,6 +873,7 @@
     document.getElementById("reader-view").classList.toggle("is-hidden", nextView !== "reader");
     document.getElementById("mobile-reader-bar").classList.toggle("is-hidden", nextView !== "reader");
     document.getElementById("timeline-view").classList.toggle("is-hidden", nextView !== "timeline");
+    document.getElementById("figures-view").classList.toggle("is-hidden", nextView !== "figures");
     document.getElementById("atlas-view").classList.toggle("is-hidden", nextView !== "atlas");
 
     if (nextView === "atlas") {
@@ -809,6 +941,9 @@
       const idx = chapters.findIndex((c) => c.id === state.activeChapterId);
       if (idx > 0) {
         state.activeChapterId = chapters[idx - 1].id;
+        state.progress.lastChapterId = state.activeChapterId;
+        state.progress.lastScrollY = 0;
+        saveStorage();
         renderActiveChapter(true);
       }
     });
@@ -818,6 +953,9 @@
       const idx = chapters.findIndex((c) => c.id === state.activeChapterId);
       if (idx < chapters.length - 1) {
         state.activeChapterId = chapters[idx + 1].id;
+        state.progress.lastChapterId = state.activeChapterId;
+        state.progress.lastScrollY = 0;
+        saveStorage();
         renderActiveChapter(true);
       }
     });
@@ -831,6 +969,29 @@
         c.classList.toggle("is-active", c.dataset.ring === state.timelineRing);
       });
       renderTimeline();
+    });
+
+    // Figures directory filter & live search
+    document.getElementById("figures-cat-filters").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      state.figuresCategory = btn.dataset.cat;
+      document.querySelectorAll("#figures-cat-filters .filter-chip").forEach((c) => {
+        c.classList.toggle("is-active", c.dataset.cat === state.figuresCategory);
+      });
+      renderFiguresDirectory();
+    });
+
+    const figSearchInput = document.getElementById("figures-search-input");
+    figSearchInput.addEventListener("input", (e) => {
+      state.figuresQuery = e.target.value;
+      renderFiguresDirectory();
+    });
+
+    document.getElementById("btn-clear-figures-search").addEventListener("click", () => {
+      state.figuresQuery = "";
+      figSearchInput.value = "";
+      renderFiguresDirectory();
     });
 
     // Atlas filter & search
@@ -851,12 +1012,31 @@
       renderSearchResults();
     });
 
+    // Figure modal events
+    const figureModal = document.getElementById("figure-modal");
+    document.getElementById("btn-close-figure-modal").addEventListener("click", closeFigureModal);
+    figureModal.addEventListener("click", (e) => {
+      if (e.target === figureModal) closeFigureModal();
+    });
+    document.getElementById("figure-modal-chapters").addEventListener("click", (e) => {
+      const pill = e.target.closest("[data-modal-ch]");
+      if (!pill) return;
+      const chId = pill.dataset.modalCh;
+      closeFigureModal();
+      state.activeChapterId = chId;
+      state.progress.lastChapterId = chId;
+      state.progress.lastScrollY = 0;
+      saveStorage();
+      switchView("reader");
+      renderActiveChapter(true);
+    });
+
     // Install modal
-    const modal = document.getElementById("install-modal");
-    document.getElementById("btn-install-app").addEventListener("click", () => modal.classList.remove("is-hidden"));
-    document.getElementById("btn-close-install-modal").addEventListener("click", () => modal.classList.add("is-hidden"));
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) modal.classList.add("is-hidden");
+    const installModal = document.getElementById("install-modal");
+    document.getElementById("btn-install-app").addEventListener("click", () => installModal.classList.remove("is-hidden"));
+    document.getElementById("btn-close-install-modal").addEventListener("click", () => installModal.classList.add("is-hidden"));
+    installModal.addEventListener("click", (e) => {
+      if (e.target === installModal) installModal.classList.add("is-hidden");
     });
 
     // Scroll progress + bookmark save
@@ -877,8 +1057,21 @@
       }
     });
 
-    // Keyboard chapter navigation
+    // Keyboard shortcuts (Escape for modals, arrows for chapter nav)
     window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!figureModal.classList.contains("is-hidden")) {
+          closeFigureModal();
+          return;
+        }
+        if (!installModal.classList.contains("is-hidden")) {
+          installModal.classList.add("is-hidden");
+          return;
+        }
+      }
+      if (!figureModal.classList.contains("is-hidden") || !installModal.classList.contains("is-hidden")) {
+        return;
+      }
       if (state.view !== "reader") return;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
       const chapters = state.data.chapters;
@@ -898,7 +1091,7 @@
     const savedY = state.progress.lastScrollY || 0;
     if (!savedId || (savedId === "ch_1" && savedY < 160)) return;
 
-    const ch = state.data.chapters.find((c) => c.id === savedId);
+    const ch = state.chaptersById.get(savedId);
     if (!ch) return;
 
     const banner = document.getElementById("resume-banner");
@@ -935,13 +1128,25 @@
       state.data = await res.json();
     }
 
+    (state.data.chapters || []).forEach((c) => state.chaptersById.set(c.id, c));
+    (state.data.figures || []).forEach((f) => state.figuresById.set(f.id, f));
+
+    // Validate saved progress against current chapter IDs
+    state.progress.readChapters = (state.progress.readChapters || []).filter((id) =>
+      state.chaptersById.has(id)
+    );
+    if (state.progress.lastChapterId && !state.chaptersById.has(state.progress.lastChapterId)) {
+      state.progress.lastChapterId = null;
+      state.progress.lastScrollY = 0;
+    }
+
     renderHeaderMeta();
     updateOverallProgressUI();
     renderActiveChapter(false);
     renderTimeline();
+    renderFiguresDirectory();
     populateAtlasFilter();
     renderSearchResults();
-    renderSourcesLedger();
     wireEvents();
     setupResumeBanner();
     registerSW();

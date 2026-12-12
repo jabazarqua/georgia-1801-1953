@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#7a222d" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="საქართველო 1801–1953" />
-  <title>საქართველო იმპერიათა გზაჯვარედინზე (1801–1953)</title>
+  <meta name="apple-mobile-web-app-title" content="საქართველო 1783–1953" />
+  <title>საქართველო იმპერიათა გზაჯვარედინზე (1783–1953)</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&family=Noto+Sans+Georgian:wght@400;500;600;700&family=Noto+Serif+Georgian:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700&family=Noto+Serif+Georgian:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
   <link
@@ -33,8 +33,8 @@
     <header class="site-header">
       <div class="header-top">
         <div class="brand-block">
-          <p class="eyebrow">NotebookLM ისტორიული კოლექცია • ვერიფიცირებული საკითხავი წიგნი</p>
-          <h1 id="app-title">საქართველო იმპერიათა გზაჯვარედინზე (1801–1953)</h1>
+          <p class="eyebrow">პირადი ისტორიული საკითხავი • 1783–1953</p>
+          <h1 id="app-title">საქართველო იმპერიათა გზაჯვარედინზე (1783–1953)</h1>
           <p id="app-subtitle" class="subtitle"></p>
         </div>
 
@@ -63,18 +63,21 @@
       <div class="header-nav-row">
         <nav class="view-switcher" aria-label="ძირითადი ხედები">
           <button type="button" class="view-tab is-active" data-view="reader" aria-pressed="true">
-            📖 საკითხავი წიგნი
+            📖 საკითხავი
           </button>
           <button type="button" class="view-tab" data-view="timeline" aria-pressed="false">
-            🌍 სინქრონული ქრონოლოგია
+            ⏳ ქრონოლოგია
+          </button>
+          <button type="button" class="view-tab" data-view="figures" aria-pressed="false">
+            👤 პიროვნებები
           </button>
           <button type="button" class="view-tab" data-view="atlas" aria-pressed="false">
-            🗺️ ატლასი და წყაროები
+            🗺️ რუკა და ძიება
           </button>
         </nav>
 
         <div class="overall-progress-pill" id="overall-progress-pill" title="წაკითხული თავები">
-          <span id="overall-progress-text">0 / 8 თავი წაკითხული</span>
+          <span id="overall-progress-text">0 / 12 თავი წაკითხული</span>
         </div>
       </div>
 
@@ -109,12 +112,12 @@
 
       <details class="overview-drawer">
         <summary>
-          <span>შესავალი, მეთოდოლოგია და წყაროების პრინციპი</span>
+          <span>შესავალი და გამოყენებული ლიტერატურა</span>
           <span class="summary-hint">გახსნა / დახურვა</span>
         </summary>
         <div class="overview-body">
           <p id="app-overview"></p>
-          <div id="overview-sources-chips" class="sources-chips"></div>
+          <ul id="general-sources-list" class="general-sources-list"></ul>
         </div>
       </details>
     </header>
@@ -133,7 +136,7 @@
     <!-- Mobile Sticky Reader Bar -->
     <div id="mobile-reader-bar" class="mobile-reader-bar">
       <button type="button" id="btn-mobile-toc" class="mobile-toc-btn">
-        ☰ სარჩევი (<span id="mobile-chapter-num">I / VIII</span>)
+        ☰ სარჩევი (<span id="mobile-chapter-num">I / XII</span>)
       </button>
       <div class="mobile-bar-right">
         <button type="button" id="btn-mobile-prev" class="mobile-step-btn" aria-label="წინა თავი">←</button>
@@ -177,7 +180,40 @@
       <div id="timeline-epochs-container" class="timeline-epochs-container"></div>
     </main>
 
-    <!-- ATLAS & SOURCE EXPLORER VIEW -->
+    <!-- KEY FIGURES DIRECTORY VIEW -->
+    <main id="figures-view" class="figures-layout is-hidden">
+      <section class="panel-card figures-controls-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">ისტორიული პიროვნებები</h2>
+            <p class="panel-subtitle">დააკლიკეთ ნებისმიერ ბარათს ვრცელი ბიოგრაფიის, ქრონოლოგიური ეტაპებისა და დაკავშირებული თავების სანახავად</p>
+          </div>
+          <div class="ring-filters" id="figures-cat-filters" role="group" aria-label="პიროვნებათა კატეგორიები">
+            <button type="button" class="filter-chip is-active" data-cat="all">ყველა</button>
+            <button type="button" class="filter-chip" data-cat="georgia">🇬🇪 საქართველო</button>
+            <button type="button" class="filter-chip" data-cat="neighborhood">🧭 სამეზობლო</button>
+            <button type="button" class="filter-chip" data-cat="world">🌐 მსოფლიო</button>
+          </div>
+        </div>
+
+        <div class="search-bar-row">
+          <input
+            type="search"
+            id="figures-search-input"
+            class="search-input"
+            placeholder="მოძებნეთ სახელი, ეპოქა ან მოვლენა..."
+            autocomplete="off"
+          />
+          <button type="button" id="btn-clear-figures-search" class="btn-clear-search is-hidden">გასუფთავება</button>
+        </div>
+
+        <p id="figures-count" class="te-detail"></p>
+      </section>
+
+      <section id="figures-grid" class="figures-dir-grid" aria-live="polite"></section>
+    </main>
+
+    <!-- ATLAS & SEARCH VIEW -->
     <main id="atlas-view" class="atlas-layout is-hidden">
       <section class="panel-card map-panel">
         <div class="panel-head">
@@ -204,8 +240,8 @@
       <section class="panel-card search-panel">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">ძიება ტექსტსა და ორიგინალ წყაროებში</h2>
-            <p class="panel-subtitle">მოძებნეთ ქართულ თხრობაში ან ინგლისურ/ქართულ ვერიფიცირებულ ციტატებში (მაგ.: <code>გურია</code>, <code>ტრაქტატი</code>, <code>ბერია</code>, <code>Menshevik</code>, <code>Sarıkamış</code>)</p>
+            <h2 class="panel-title">ძიება თავებსა და ბიოგრაფიებში</h2>
+            <p class="panel-subtitle">მოძებნეთ თხრობის თორმეტ თავსა და სამოცდაათ პიროვნებაში (მაგ.: <code>გურია</code>, <code>ტრაქტატი</code>, <code>ბერია</code>, <code>ტექსელი</code>, <code>შამილი</code>)</p>
           </div>
         </div>
 
@@ -221,24 +257,51 @@
         </div>
         <div id="search-results" class="search-results"></div>
       </section>
-
-      <section class="panel-card sources-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">NotebookLM-ის ავტორიზებული წყაროთა კატალოგი</h2>
-            <p class="panel-subtitle">ყოველი წყაროს იდენტიფიკატორი, ორიგინალი ენა და წიგნში ჩართული ვერიფიცირებული ციტატების რაოდენობა</p>
-          </div>
-        </div>
-        <div id="sources-ledger" class="sources-ledger"></div>
-      </section>
     </main>
 
     <footer class="site-footer">
       <p>
-        მხოლოდ NotebookLM-ის ავტორიზებული ისტორიული კოლექციიდან („History“ და „საქართველოს ისტორია“).
-        ქართული და ინგლისური ციტატები შენარჩუნებულია ორიგინალის ენაზე და გადამოწმებულია <code>source_verify_quote</code> ინსტრუმენტით.
+        საქართველოს XIX საუკუნისა და XX საუკუნის პირველი ნახევრის ისტორია სამეზობლოსა და მსოფლიოს კონტექსტში — პირადი საკითხავი გამოცემა.
       </p>
     </footer>
+  </div>
+
+  <!-- FIGURE BIOGRAPHY MODAL -->
+  <div
+    id="figure-modal"
+    class="modal-backdrop is-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="figure-modal-name"
+  >
+    <div class="modal-sheet figure-modal-sheet">
+      <div class="modal-head figure-modal-head">
+        <div>
+          <div class="figure-modal-badges">
+            <span id="figure-modal-cat" class="figure-cat-pill"></span>
+            <span id="figure-modal-years" class="figure-years"></span>
+          </div>
+          <h2 id="figure-modal-name"></h2>
+          <p id="figure-modal-role" class="figure-modal-role"></p>
+        </div>
+        <button type="button" id="btn-close-figure-modal" class="btn-modal-close" aria-label="დახურვა">✕</button>
+      </div>
+
+      <div id="figure-modal-body" class="figure-modal-body">
+        <p id="figure-modal-tagline" class="figure-modal-tagline"></p>
+        <div id="figure-modal-bio" class="figure-modal-bio prose-body"></div>
+
+        <section class="figure-modal-block">
+          <h3 class="figure-modal-subhead">მთავარი ეტაპები</h3>
+          <ul id="figure-modal-milestones" class="figure-milestones-list"></ul>
+        </section>
+
+        <section class="figure-modal-block">
+          <h3 class="figure-modal-subhead">დაკავშირებული თავები</h3>
+          <div id="figure-modal-chapters" class="figure-chapters-pills"></div>
+        </section>
+      </div>
+    </div>
   </div>
 
   <!-- PWA INSTALL MODAL -->
@@ -259,7 +322,7 @@
       </div>
 
       <p class="modal-intro">
-        საიტი ინახავს რვავე თავსა და წყაროს ოფლაინ-ქეშში, რათა ინტერნეტის გარეშეც კომფორტულად იკითხოთ:
+        საიტი ინახავს თორმეტივე თავსა და სამოცდაათ ბიოგრაფიას ოფლაინ-ქეშში, რათა ინტერნეტის გარეშეც კომფორტულად იკითხოთ:
       </p>
 
       <div class="install-steps-grid">

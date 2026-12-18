@@ -1,4 +1,4 @@
-const CACHE_NAME = "georgia-1801-1953-v3";
+const CACHE_NAME = "georgia-1801-1953-v4";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
